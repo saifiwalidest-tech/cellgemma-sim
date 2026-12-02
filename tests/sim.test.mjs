@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   INTERVENTIONS,
   computeTargetGpnmb,
@@ -59,6 +62,7 @@ for (const ch of CHAPTERS) {
   for (const lang of ["ar", "fr", "en", "zgh"]) {
     assert.ok(ch.title[lang] && ch.title[lang].length > 5, `missing title for ${ch.id}:${lang}`);
     assert.ok(ch.text[lang] && ch.text[lang].length > 20, `missing narration for ${ch.id}:${lang}`);
+    assert.ok(ch.ttsText[lang] && ch.ttsText[lang].length > 20, `missing ttsText for ${ch.id}:${lang}`);
   }
   cursor = ch.endSec;
 }
@@ -67,4 +71,15 @@ assert.equal(formatTimestamp(0), "00:00");
 assert.equal(formatTimestamp(180), "03:00");
 assert.equal(getChapterAtTime(95).id, "screening");
 
-console.log("All 6 CellGemma simulation & explainer unit tests passed.");
+// 7. All 4 real human neural audio dubs and FFmpeg HD MP4 exist and are non-empty
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+for (const cfg of Object.values(DUB_LANGUAGES)) {
+  const audioPath = path.join(rootDir, cfg.audioUrl);
+  assert.ok(fs.existsSync(audioPath), `missing audio file ${cfg.audioUrl}`);
+  assert.ok(fs.statSync(audioPath).size > 500_000, `audio file too small: ${cfg.audioUrl}`);
+}
+const mp4Path = path.join(rootDir, "media/cellgemma-explainer-saifistudio.mp4");
+assert.ok(fs.existsSync(mp4Path), "missing FFmpeg MP4 video");
+assert.ok(fs.statSync(mp4Path).size > 1_000_000, "FFmpeg MP4 too small");
+
+console.log("All 7 CellGemma simulation, neural audio & FFmpeg video tests passed.");

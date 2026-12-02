@@ -11,7 +11,9 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml"
+  ".svg": "image/svg+xml",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4"
 };
 
 export function createServer() {
@@ -26,15 +28,36 @@ export function createServer() {
       return;
     }
 
-    fs.readFile(safePath, (err, data) => {
-      if (err) {
+    fs.stat(safePath, (err, stat) => {
+      if (err || !stat.isFile()) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("Not found");
         return;
       }
       const ext = path.extname(safePath);
-      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
-      res.end(data);
+      const mime = MIME[ext] || "application/octet-stream";
+      const range = req.headers.range;
+      if (range) {
+        const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+        if (m) {
+          const start = Number(m[1]);
+          const end = m[2] ? Math.min(stat.size - 1, Number(m[2])) : stat.size - 1;
+          res.writeHead(206, {
+            "Content-Type": mime,
+            "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+            "Accept-Ranges": "bytes",
+            "Content-Length": end - start + 1
+          });
+          fs.createReadStream(safePath, { start, end }).pipe(res);
+          return;
+        }
+      }
+      res.writeHead(200, {
+        "Content-Type": mime,
+        "Accept-Ranges": "bytes",
+        "Content-Length": stat.size
+      });
+      fs.createReadStream(safePath).pipe(res);
     });
   });
 }

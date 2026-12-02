@@ -282,11 +282,36 @@ h3 {
   overflow: hidden;
 }
 
-#explainer-canvas {
+.video-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+
+.video-mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+#explainer-canvas,
+#studio-mp4-video {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 840 / 380;
+}
+
+#studio-mp4-video {
+  aspect-ratio: 16 / 9;
+}
+
+#explainer-canvas[hidden],
+#studio-mp4-video[hidden] {
+  display: none;
 }
 
 .video-controls-bar {

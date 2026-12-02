@@ -52,8 +52,19 @@
       </div>
     </div>
 
+    <div class="video-mode-row">
+      <div class="video-mode-switch" role="group" aria-label="وضع عرض الفيديو">
+        <button type="button" id="video-mode-interactive" class="dub-lang-btn is-selected" aria-pressed="true">العرض التفاعلي الحي</button>
+        <button type="button" id="video-mode-mp4" class="dub-lang-btn" aria-pressed="false">فيديو HD المنتَج بـ FFmpeg</button>
+      </div>
+      <a class="btn btn-secondary" href="media/cellgemma-explainer-saifistudio.mp4" download="cellgemma-explainer-saifistudio.mp4">
+        تحميل فيديو MP4 (4 لغات)
+      </a>
+    </div>
+
     <div class="video-stage-wrap">
       <canvas id="explainer-canvas" width="840" height="380" aria-label="عرض فيديو تفاعلي من 6 فصول يشرح نموذج CellGemma"></canvas>
+      <video id="studio-mp4-video" src="media/cellgemma-explainer-saifistudio.mp4" width="1280" height="720" playsinline muted preload="metadata" hidden></video>
     </div>
 
     <div class="video-controls-bar">

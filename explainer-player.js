@@ -8,6 +8,9 @@ import {
 
 const els = {
   canvas: document.getElementById("explainer-canvas"),
+  studioVideo: document.getElementById("studio-mp4-video"),
+  modeInteractiveBtn: document.getElementById("video-mode-interactive"),
+  modeMp4Btn: document.getElementById("video-mode-mp4"),
   playBtn: document.getElementById("video-play-btn"),
   muteBtn: document.getElementById("video-mute-btn"),
   speedSelect: document.getElementById("video-speed-select"),
@@ -24,107 +27,105 @@ const els = {
 
 if (els.canvas) {
   const ctx = els.canvas.getContext("2d");
+  const dubAudio = new Audio();
+  dubAudio.preload = "auto";
+
   const vState = {
+    viewMode: "interactive",
     playing: false,
     currentSec: 0,
     speed: 1,
     lang: "ar",
     muted: false,
-    lastSpokenChapterId: null,
-    activeHotspot: null,
-    lastFrameTime: performance.now(),
-    voices: []
+    audioReady: false,
+    audioError: false,
+    lastFrameTime: performance.now()
   };
 
-  let audioCtx = null;
+  function getLangConfig() {
+    return DUB_LANGUAGES[vState.lang] || DUB_LANGUAGES.ar;
+  }
 
-  function playCueChime(freq = 440) {
-    if (vState.muted) return;
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return;
-    try {
-      if (!audioCtx) audioCtx = new AudioCtor();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.055, audioCtx.currentTime + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.36);
-    } catch {
-      // Ignore Web Audio errors when blocked by browser autoplay rules
+  function loadAudioTrack(langCode, preserveSec, shouldPlay) {
+    const cfg = DUB_LANGUAGES[langCode] || DUB_LANGUAGES.ar;
+    vState.audioReady = false;
+    vState.audioError = false;
+    els.voiceStatus.textContent = `جارٍ تحميل الصوت البشري (${cfg.label})...`;
+
+    const onReady = () => {
+      vState.audioReady = true;
+      dubAudio.currentTime = Math.min(preserveSec, Math.max(0, (dubAudio.duration || VIDEO_DURATION) - 0.1));
+      dubAudio.playbackRate = vState.speed;
+      dubAudio.muted = vState.muted;
+      els.voiceStatus.textContent = `الصوت النشط: ${cfg.voiceLabel}`;
+      if (shouldPlay) {
+        dubAudio.play().catch((err) => {
+          els.voiceStatus.textContent = `تعذّر بدء التشغيل التلقائي للصوت (${err.message}). اضغط تشغيل مرة أخرى.`;
+          pausePlayback();
+        });
+      }
+    };
+
+    const onError = () => {
+      vState.audioError = true;
+      els.voiceStatus.textContent = `تعذّر تحميل ملف الصوت (${cfg.audioUrl}). تأكد من الاتصال أو تشغيل الخادم المحلي.`;
+    };
+
+    dubAudio.removeEventListener("canplay", dubAudio._onReadyHandler || (() => {}));
+    dubAudio.removeEventListener("error", dubAudio._onErrorHandler || (() => {}));
+    dubAudio._onReadyHandler = onReady;
+    dubAudio._onErrorHandler = onError;
+    dubAudio.addEventListener("canplay", onReady, { once: true });
+    dubAudio.addEventListener("error", onError, { once: true });
+
+    dubAudio.src = cfg.audioUrl;
+    dubAudio.load();
+  }
+
+  function startPlayback() {
+    if (vState.currentSec >= VIDEO_DURATION - 0.2) {
+      vState.currentSec = 0;
+    }
+    vState.playing = true;
+    els.playBtn.setAttribute("aria-pressed", "true");
+    els.playBtn.textContent = "إيقاف الفيديو";
+
+    dubAudio.playbackRate = vState.speed;
+    dubAudio.muted = vState.muted;
+    if (Math.abs((dubAudio.currentTime || 0) - vState.currentSec) > 0.35 && vState.audioReady) {
+      dubAudio.currentTime = vState.currentSec;
+    }
+    dubAudio.play().catch(() => {
+      // Wait for canplay handler if audio is still buffering
+    });
+
+    if (vState.viewMode === "mp4" && els.studioVideo) {
+      els.studioVideo.playbackRate = vState.speed;
+      if (Math.abs(els.studioVideo.currentTime - vState.currentSec) > 0.35) {
+        els.studioVideo.currentTime = vState.currentSec;
+      }
+      els.studioVideo.play().catch(() => {});
     }
   }
 
-  function refreshVoices() {
-    if (!("speechSynthesis" in window)) return [];
-    vState.voices = window.speechSynthesis.getVoices() || [];
-    return vState.voices;
+  function pausePlayback() {
+    vState.playing = false;
+    els.playBtn.setAttribute("aria-pressed", "false");
+    els.playBtn.textContent = vState.currentSec >= VIDEO_DURATION - 0.2 ? "إعادة تشغيل الفيديو (3:00)" : "تشغيل الفيديو (3:00)";
+    dubAudio.pause();
+    if (els.studioVideo) els.studioVideo.pause();
   }
 
-  function findBestVoice(langCode) {
-    const voices = vState.voices.length ? vState.voices : refreshVoices();
-    const prefixes =
-      langCode === "zgh"
-        ? ["zgh", "tzm", "ber", "kab", "shi"]
-        : [langCode];
-    for (const p of prefixes) {
-      const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(p));
-      if (match) return { voice: match, exact: true };
+  function seekTo(sec) {
+    vState.currentSec = Math.max(0, Math.min(VIDEO_DURATION, sec));
+    if (vState.audioReady) {
+      dubAudio.currentTime = Math.min(vState.currentSec, Math.max(0, (dubAudio.duration || VIDEO_DURATION) - 0.1));
     }
-    if (langCode === "zgh") {
-      const frFallback = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fr"));
-      if (frFallback) return { voice: frFallback, exact: false, fallbackLabel: "fr" };
+    if (els.studioVideo && els.studioVideo.readyState >= 1) {
+      els.studioVideo.currentTime = vState.currentSec;
     }
-    return { voice: null, exact: false };
-  }
-
-  function stopSpeech() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-  }
-
-  function speakChapter(chapter) {
-    if (vState.muted || !vState.playing) return;
-    if (!("speechSynthesis" in window)) {
-      els.voiceStatus.textContent =
-        "المتصفح الحالي لا يدعم النطق الآلي (Web Speech)، يمكنك متابعة الترجمة التفاعلية أدناه.";
-      return;
-    }
-
-    stopSpeech();
-    const langCfg = DUB_LANGUAGES[vState.lang] || DUB_LANGUAGES.ar;
-    const { voice, exact, fallbackLabel } = findBestVoice(vState.lang);
-
-    let textToSpeak = chapter.text[vState.lang] || chapter.text.ar;
-    if (vState.lang === "zgh" && !exact) {
-      const parenMatch = textToSpeak.match(/\(([^)]+)\)\s*$/);
-      if (parenMatch) textToSpeak = parenMatch[1];
-    }
-
-    const utter = new SpeechSynthesisUtterance(textToSpeak);
-    utter.lang = voice ? voice.lang : langCfg.bcp47;
-    if (voice) utter.voice = voice;
-    utter.rate = Math.min(1.4, Math.max(0.75, vState.speed));
-
-    if (vState.lang === "zgh" && !exact && fallbackLabel === "fr") {
-      els.voiceStatus.textContent =
-        "تنبيه الدبلجة الأمازيغية: المتصفح لا يملك صوتاً أمازيغياً أصلياً، تم تفعيل القراءة المساعدة مع نص تيفيناغ واللاتيني.";
-    } else if (!voice) {
-      els.voiceStatus.textContent = `ملاحظة الصوت (${langCfg.label}): لم يُعثر على حزمة صوت مثبتة على الجهاز لهذه اللغة؛ يتم تشغيل مؤشر صوتي والترجمة المتزامنة.`;
-      playCueChime(523.25);
-      return;
-    } else {
-      els.voiceStatus.textContent = `الصوت النشط: ${langCfg.label} (${voice.name})`;
-    }
-
-    window.speechSynthesis.speak(utter);
+    updateTimelineUI();
+    drawVideoFrame();
   }
 
   function buildChapterButtons() {
@@ -134,38 +135,28 @@ if (els.canvas) {
       btn.type = "button";
       btn.className = "chapter-chip";
       btn.dataset.chapterId = ch.id;
-      btn.innerHTML = `<span>${formatTimestamp(ch.startSec)}</span> ${ch.title.ar}`;
-      btn.addEventListener("click", () => {
-        vState.currentSec = ch.startSec + 0.05;
-        vState.lastSpokenChapterId = null;
-        updateTimelineUI(true);
-        if (vState.playing) speakChapter(ch);
-        drawVideoFrame();
-      });
+      const ts = document.createElement("span");
+      ts.textContent = formatTimestamp(ch.startSec);
+      btn.append(ts, document.createTextNode(ch.title.ar));
+      btn.addEventListener("click", () => seekTo(ch.startSec + 0.05));
       els.chaptersNav.appendChild(btn);
     }
   }
 
-  function updateTimelineUI(chapterChanged = false) {
+  function updateTimelineUI() {
     const ch = getChapterAtTime(vState.currentSec);
-    const langCfg = DUB_LANGUAGES[vState.lang] || DUB_LANGUAGES.ar;
+    const cfg = getLangConfig();
 
     els.seekRange.value = String(Math.floor(vState.currentSec));
     els.timeLabel.textContent = `${formatTimestamp(vState.currentSec)} / ${formatTimestamp(VIDEO_DURATION)}`;
     els.chapterTitle.textContent = ch.title[vState.lang] || ch.title.ar;
-    els.chapterTitle.dir = langCfg.dir;
+    els.chapterTitle.dir = cfg.dir;
 
     els.subtitleBox.textContent = ch.text[vState.lang] || ch.text.ar;
-    els.subtitleBox.dir = langCfg.dir;
+    els.subtitleBox.dir = cfg.dir;
 
     for (const btn of els.chaptersNav.querySelectorAll(".chapter-chip")) {
       btn.classList.toggle("is-active", btn.dataset.chapterId === ch.id);
-    }
-
-    if (chapterChanged && vState.lastSpokenChapterId !== ch.id) {
-      vState.lastSpokenChapterId = ch.id;
-      playCueChime(420 + ch.index * 35);
-      if (vState.playing) speakChapter(ch);
     }
   }
 
@@ -194,7 +185,7 @@ if (els.canvas) {
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Top video chapter banner inside frame
+    // Top video chapter header bar
     ctx.save();
     ctx.fillStyle = c.surface;
     ctx.fillRect(18, 16, w - 36, 42);
@@ -213,9 +204,8 @@ if (els.canvas) {
     ctx.fillText(`saifistudio | ${formatTimestamp(vState.currentSec)} / 03:00`, 32, 42);
     ctx.restore();
 
-    // Left / Right interactive visual stage depending on chapter
     const tumorX = 560;
-    const tumorY = 235;
+    const tumorY = 228;
     let gpnmbCount = 3;
     let tumorScale = 1;
     let showCellGemma = false;
@@ -244,16 +234,15 @@ if (els.canvas) {
       showCellGemma = true;
     }
 
-    // CellGemma AI Engine node on left side
     if (showCellGemma) {
       const gx = 195;
-      const gy = 225;
+      const gy = 222;
       ctx.save();
       ctx.fillStyle = c.surface;
       ctx.strokeStyle = c.accent;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(gx - 115, gy - 85, 230, 170, 12);
+      ctx.roundRect(gx - 125, gy - 85, 250, 170, 12);
       ctx.fill();
       ctx.stroke();
 
@@ -278,9 +267,8 @@ if (els.canvas) {
         ctx.fillText(txt, gx, gy + 4 + idx * 20);
       });
 
-      // Signal arrow from CellGemma toward tumor
       ctx.beginPath();
-      ctx.moveTo(gx + 120, gy);
+      ctx.moveTo(gx + 130, gy);
       ctx.lineTo(tumorX - 115 * tumorScale, tumorY);
       ctx.setLineDash([6, 5]);
       ctx.strokeStyle = c.accent;
@@ -290,7 +278,6 @@ if (els.canvas) {
       ctx.restore();
     }
 
-    // Cancer Cell
     const r = 82 * tumorScale;
     ctx.save();
     ctx.beginPath();
@@ -319,7 +306,6 @@ if (els.canvas) {
     ctx.fillText("خلية سرطانية", tumorX, tumorY + 4);
     ctx.restore();
 
-    // Surface GPNMB markers
     for (let i = 0; i < gpnmbCount; i++) {
       const a = (i / gpnmbCount) * Math.PI * 2;
       const x1 = tumorX + Math.cos(a) * r;
@@ -338,7 +324,6 @@ if (els.canvas) {
       ctx.fill();
     }
 
-    // CAR-T cells approaching or patrolling
     const cartPositions = [
       { baseAngle: -2.4, dist: 195 - cartApproach * 78 },
       { baseAngle: 2.35, dist: 195 - cartApproach * 78 },
@@ -365,15 +350,19 @@ if (els.canvas) {
       ctx.restore();
     }
 
-    // Bottom interaction hint bar inside video canvas
+    // Bottom embedded timeline bar
     ctx.save();
+    ctx.fillStyle = c.surface;
+    ctx.fillRect(18, h - 38, w - 36, 6);
+    ctx.fillStyle = c.accent;
+    ctx.fillRect(18, h - 38, ((w - 36) * vState.currentSec) / VIDEO_DURATION, 6);
     ctx.fillStyle = c.muted;
     ctx.font = "12px Tahoma, Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
       "انقر على الخلية السرطانية أو CAR-T أو نموذج CellGemma داخل الفيديو للشرح التفاعلي",
       w / 2,
-      h - 14
+      h - 12
     );
     ctx.restore();
   }
@@ -383,77 +372,76 @@ if (els.canvas) {
     const px = ((ev.clientX - rect.left) * els.canvas.width) / rect.width;
     const py = ((ev.clientY - rect.top) * els.canvas.height) / rect.height;
 
-    if (Math.hypot(px - 560, py - 235) <= 105) {
+    if (Math.hypot(px - 560, py - 228) <= 105) {
       els.hotspotNote.textContent =
         "نقطة تفاعلية (الخلية السرطانية): بدون بروتين GPNMB تبقى خفية عن الجهاز المناعي، وعند رفعه بالتحضير المسبق تصبح هدفاً مكشوفاً.";
-      playCueChime(587.33);
       return;
     }
-    if (px >= 75 && px <= 315 && py >= 135 && py <= 315) {
+    if (px >= 70 && px <= 320 && py >= 135 && py <= 315) {
       els.hotspotNote.textContent =
         "نقطة تفاعلية (CellGemma): نموذج ذكاء اصطناعي مبني على Gemma 4 E4B يتنبأ باستجابة 4 فئات علاجية قبل التجارب المخبرية.";
-      playCueChime(659.25);
       return;
     }
     els.hotspotNote.textContent =
       "نقطة تفاعلية (خلايا CAR-T): خلايا مناعية هندسية تبحث عن مستقبل GPNMB لتكوين مشبك مناعي وتدمير الخلية المقاومة.";
-    playCueChime(493.88);
+  }
+
+  function setViewMode(mode) {
+    vState.viewMode = mode;
+    const isMp4 = mode === "mp4";
+    els.canvas.hidden = isMp4;
+    if (els.studioVideo) {
+      els.studioVideo.hidden = !isMp4;
+      if (isMp4) {
+        els.studioVideo.currentTime = vState.currentSec;
+        els.studioVideo.playbackRate = vState.speed;
+        if (vState.playing) els.studioVideo.play().catch(() => {});
+      } else {
+        els.studioVideo.pause();
+      }
+    }
+    els.modeInteractiveBtn.classList.toggle("is-selected", !isMp4);
+    els.modeInteractiveBtn.setAttribute("aria-pressed", String(!isMp4));
+    els.modeMp4Btn.classList.toggle("is-selected", isMp4);
+    els.modeMp4Btn.setAttribute("aria-pressed", String(isMp4));
   }
 
   function bindVideoEvents() {
     els.playBtn.addEventListener("click", () => {
-      vState.playing = !vState.playing;
-      els.playBtn.setAttribute("aria-pressed", String(vState.playing));
-      els.playBtn.textContent = vState.playing ? "إيقاف الفيديو" : "تشغيل الفيديو (3:00)";
-      if (vState.playing) {
-        if (vState.currentSec >= VIDEO_DURATION - 0.2) vState.currentSec = 0;
-        const ch = getChapterAtTime(vState.currentSec);
-        vState.lastSpokenChapterId = ch.id;
-        speakChapter(ch);
-      } else {
-        stopSpeech();
-      }
+      if (vState.playing) pausePlayback();
+      else startPlayback();
     });
 
     els.muteBtn.addEventListener("click", () => {
       vState.muted = !vState.muted;
+      dubAudio.muted = vState.muted;
       els.muteBtn.setAttribute("aria-pressed", String(vState.muted));
       els.muteBtn.textContent = vState.muted ? "تشغيل الصوت" : "كتم الصوت";
-      if (vState.muted) {
-        stopSpeech();
-      } else if (vState.playing) {
-        speakChapter(getChapterAtTime(vState.currentSec));
-      }
     });
 
     els.speedSelect.addEventListener("change", () => {
       vState.speed = Number(els.speedSelect.value);
-      if (vState.playing) speakChapter(getChapterAtTime(vState.currentSec));
+      dubAudio.playbackRate = vState.speed;
+      if (els.studioVideo) els.studioVideo.playbackRate = vState.speed;
     });
 
     for (const btn of els.langBtns) {
       btn.addEventListener("click", () => {
-        vState.lang = btn.dataset.lang;
+        const nextLang = btn.dataset.lang;
+        if (nextLang === vState.lang) return;
+        vState.lang = nextLang;
         for (const b of els.langBtns) {
           const active = b === btn;
           b.classList.toggle("is-selected", active);
           b.setAttribute("aria-checked", String(active));
         }
-        updateTimelineUI(false);
-        if (vState.playing) speakChapter(getChapterAtTime(vState.currentSec));
-        else {
-          const cfg = DUB_LANGUAGES[vState.lang] || DUB_LANGUAGES.ar;
-          els.voiceStatus.textContent = `تم اختيار لغة الدبلجة: ${cfg.label}. اضغط تشغيل لسماع الشرح.`;
-        }
+        updateTimelineUI();
+        loadAudioTrack(vState.lang, vState.currentSec, vState.playing);
       });
     }
 
     els.seekRange.addEventListener("input", () => {
-      vState.currentSec = Number(els.seekRange.value);
-      const ch = getChapterAtTime(vState.currentSec);
-      const changed = vState.lastSpokenChapterId !== ch.id;
-      updateTimelineUI(changed);
-      drawVideoFrame();
+      seekTo(Number(els.seekRange.value));
     });
 
     els.syncLabBtn.addEventListener("click", () => {
@@ -463,7 +451,19 @@ if (els.canvas) {
       if (lab) lab.scrollIntoView({ behavior: "smooth" });
     });
 
+    if (els.modeInteractiveBtn && els.modeMp4Btn) {
+      els.modeInteractiveBtn.addEventListener("click", () => setViewMode("interactive"));
+      els.modeMp4Btn.addEventListener("click", () => setViewMode("mp4"));
+    }
+
     els.canvas.addEventListener("click", handleCanvasClick);
+
+    dubAudio.addEventListener("ended", () => {
+      vState.currentSec = VIDEO_DURATION;
+      pausePlayback();
+      updateTimelineUI();
+      drawVideoFrame();
+    });
   }
 
   function tickVideo(now) {
@@ -471,31 +471,32 @@ if (els.canvas) {
     vState.lastFrameTime = now;
 
     if (vState.playing) {
-      const prevCh = getChapterAtTime(vState.currentSec);
-      vState.currentSec += dt * vState.speed;
+      if (vState.audioReady && !dubAudio.paused) {
+        vState.currentSec = dubAudio.currentTime;
+      } else {
+        vState.currentSec += dt * vState.speed;
+      }
+
       if (vState.currentSec >= VIDEO_DURATION) {
         vState.currentSec = VIDEO_DURATION;
-        vState.playing = false;
-        els.playBtn.setAttribute("aria-pressed", "false");
-        els.playBtn.textContent = "إعادة تشغيل الفيديو (3:00)";
-        stopSpeech();
+        pausePlayback();
       }
-      const nextCh = getChapterAtTime(vState.currentSec);
-      updateTimelineUI(prevCh.id !== nextCh.id);
-      drawVideoFrame();
+
+      if (vState.viewMode === "mp4" && els.studioVideo && Math.abs(els.studioVideo.currentTime - vState.currentSec) > 0.45) {
+        els.studioVideo.currentTime = vState.currentSec;
+      }
+
+      updateTimelineUI();
+      if (vState.viewMode === "interactive") drawVideoFrame();
     }
 
     requestAnimationFrame(tickVideo);
   }
 
-  if ("speechSynthesis" in window) {
-    refreshVoices();
-    window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
-  }
-
   buildChapterButtons();
   bindVideoEvents();
-  updateTimelineUI(false);
+  loadAudioTrack(vState.lang, 0, false);
+  updateTimelineUI();
   drawVideoFrame();
   requestAnimationFrame(tickVideo);
 }
