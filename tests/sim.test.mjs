@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import {
+  INTERVENTIONS,
+  computeTargetGpnmb,
+  computeCarTBinding,
+  createInitialSimState,
+  stepSimState,
+  runVirtualScreen
+} from "../sim-model.js";
+
+// 1. All 4 CellGemma intervention categories exist with valid candidates
+assert.deepEqual(Object.keys(INTERVENTIONS).sort(), ["crispr", "cytokine", "molecule", "patient"]);
+
+// 2. Baseline cancer cell evades CAR-T due to low GPNMB
+const baseline = createInitialSimState();
+for (let i = 0; i < 40; i++) stepSimState(baseline, 0.1);
+assert.equal(Math.round(baseline.gpnmbPct), 8);
+assert.ok(baseline.bindingPct < 10, `expected low CAR-T binding at baseline, got ${baseline.bindingPct}`);
+assert.equal(Math.round(baseline.viabilityPct), 100);
+
+// 3. Applying CellGemma small-molecule hit raises GPNMB, enables CAR-T synapse, and reduces tumor viability
+const treated = createInitialSimState();
+treated.category = "molecule";
+treated.agentId = "cg-sensitizer-a";
+treated.dose = 85;
+treated.hours = 24;
+treated.treatmentApplied = true;
+for (let i = 0; i < 160; i++) stepSimState(treated, 0.1);
+assert.ok(treated.gpnmbPct >= 55, `expected high GPNMB after priming, got ${treated.gpnmbPct}`);
+assert.ok(treated.bindingPct >= 50, `expected strong CAR-T binding, got ${treated.bindingPct}`);
+assert.ok(treated.viabilityPct < 45, `expected tumor lysis, got ${treated.viabilityPct}`);
+
+// 4. Zero dose or decoy compound fails to sensitize the cancer cell
+assert.equal(computeTargetGpnmb({ potency: 0.92, dose: 0, hours: 24, onsetHours: 12 }), 8);
+assert.equal(computeCarTBinding(8, false), 0);
+
+// 5. Virtual screen ranks active sensitizers above negative controls
+const screen = runVirtualScreen(75, 24);
+assert.equal(screen.length, 8);
+assert.ok(screen[0].gpnmb > screen[screen.length - 1].gpnmb);
+assert.equal(screen[0].hit, true);
+assert.equal(screen[screen.length - 1].hit, false);
+
+console.log("All 5 CellGemma simulation unit tests passed.");

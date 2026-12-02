@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>محاكاة CellGemma | استهداف GPNMB وخلايا CAR-T</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-workbench">تخطي إلى مختبر المحاكاة</a>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg class="brand-mark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" />
+        <circle cx="16" cy="16" r="6" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.5" />
+        <path d="M16 1v5M16 26v5M1 16h5M26 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <div>
+        <h1>محاكاة CellGemma لاستجابة الخلية السرطانية</h1>
+        <p class="subtitle">نموذج افتراضي لآلية رفع بروتين <code>GPNMB</code> وتمكين خلايا <code>CAR-T</code> المناعية</p>
+      </div>
+    </div>
+
+    <nav class="topbar-actions" aria-label="أدوات العرض والمحاكاة">
+      <a class="nav-link" href="#mechanism-guide">المراحل العلمية</a>
+      <a class="nav-link" href="#context-facts">السياق البحثي</a>
+      <button type="button" id="theme-toggle" class="btn btn-secondary" aria-pressed="false">
+        وضع المجهر المظلم
+      </button>
+    </nav>
+  </header>
+
+  <div class="disclaimer-banner" role="note">
+    <strong>تنبيه علمي:</strong> هذه المحاكاة تمثيل تعليمي تفاعلي لنتائج إثبات مفهوم مخبري (in-vitro) لنموذج CellGemma المفتوح (Apache 2.0)، وليست تجربة سريرية على مرضى ولا نصيحة طبية. الأرقام الظاهرة في اللوحة ناتجة عن معادلات المحاكاة التفاعلية ما لم يُذكر أنها من المعطيات البحثية المنشورة.
+  </div>
+
+  <main id="main-workbench" class="workbench">
+    <section class="stage-column" aria-labelledby="stage-heading">
+      <div class="stage-header">
+        <div>
+          <h2 id="stage-heading">مجهر البيئة الخلوية الدقيقة</h2>
+          <p id="stage-status-line" class="status-line" aria-live="polite">
+            الحالة الأولية: الخلية السرطانية تقاوم CAR-T بسبب انخفاض ظهور GPNMB على سطحها.
+          </p>
+        </div>
+        <div class="stage-controls">
+          <button type="button" id="play-pause-btn" class="btn btn-primary" aria-pressed="true">
+            إيقاف مؤقت
+          </button>
+          <button type="button" id="step-btn" class="btn btn-secondary">
+            خطوة واحدة
+          </button>
+          <button type="button" id="reset-btn" class="btn btn-secondary">
+            إعادة الضبط
+          </button>
+        </div>
+      </div>
+
+      <div class="phase-strip" role="group" aria-label="المراحل الأربع للآلية العلمية">
+        <button type="button" class="phase-btn is-active" data-phase="evasion">
+          <span class="phase-num">1</span>
+          <span>مقاومة وتخفّي (GPNMB منخفض)</span>
+        </button>
+        <button type="button" class="phase-btn" data-phase="screen">
+          <span class="phase-num">2</span>
+          <span>محاكاة CellGemma للتدخلات</span>
+        </button>
+        <button type="button" class="phase-btn" data-phase="priming">
+          <span class="phase-num">3</span>
+          <span>تحضير مسبق ورفع GPNMB</span>
+        </button>
+        <button type="button" class="phase-btn" data-phase="lysis">
+          <span class="phase-num">4</span>
+          <span>استهداف CAR-T وتدمير الخلية</span>
+        </button>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas id="cell-canvas" width="840" height="520" aria-label="محاكاة بصرية للخلية السرطانية ومستقبلات GPNMB وخلايا CAR-T"></canvas>
+        <div id="canvas-empty-overlay" class="state-overlay" hidden>
+          <p><strong>المحاكاة متوقفة في الوضع القاعدي.</strong></p>
+          <p>اختر تدخلاً علاجياً من لوحة التحكم أو اضغط تشغيل لمراقبة حركة خلايا CAR-T.</p>
+          <button type="button" id="overlay-start-btn" class="btn btn-primary">بدء المحاكاة الآن</button>
+        </div>
+      </div>
+
+      <div class="legend-bar" aria-label="دليل العناصر داخل المجهر">
+        <span class="legend-item"><i class="swatch swatch-tumor" aria-hidden="true"></i> الخلية السرطانية</span>
+        <span class="legend-item"><i class="swatch swatch-gpnmb" aria-hidden="true"></i> بروتين <code>GPNMB</code> السطحي</span>
+        <span class="legend-item"><i class="swatch swatch-cart" aria-hidden="true"></i> خلية <code>CAR-T</code> مناعية</span>
+        <span class="legend-item"><i class="swatch swatch-granule" aria-hidden="true"></i> حبيبات الإبادة (Perforin / Granzyme)</span>
+        <span class="legend-hint">اضغط على أي خلية داخل المجهر لمعاينة حالتها.</span>
+      </div>
+
+      <section class="inspector-card" aria-labelledby="inspector-heading">
+        <h3 id="inspector-heading">فاحص العينة المباشر</h3>
+        <p id="inspector-body" class="inspector-text">
+          انقر على الخلية السرطانية أو على إحدى خلايا CAR-T في المجهر لعرض قراءتها الحيوية الحالية.
+        </p>
+      </section>
+    </section>
+
+    <aside class="controls-column" aria-labelledby="controls-heading">
+      <section class="panel">
+        <h2 id="controls-heading">مختبر التدخلات (CellGemma Perturbations)</h2>
+
+        <div class="category-tabs" role="tablist" aria-label="أنواع التدخلات الأربعة">
+          <button type="button" role="tab" class="tab-btn is-selected" aria-selected="true" data-category="molecule">
+            1. أدوية جزيئية
+          </button>
+          <button type="button" role="tab" class="tab-btn" aria-selected="false" data-category="cytokine">
+            2. سيتوكينات مناعية
+          </button>
+          <button type="button" role="tab" class="tab-btn" aria-selected="false" data-category="crispr">
+            3. تعديل CRISPR
+          </button>
+          <button type="button" role="tab" class="tab-btn" aria-selected="false" data-category="patient">
+            4. أورام المرضى
+          </button>
+        </div>
+
+        <div class="form-group">
+          <label for="agent-select">المرشح العلاجي المختبر (محاكاة رقمية):</label>
+          <select id="agent-select" class="select-input"></select>
+          <p id="agent-description" class="field-help"></p>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="form-group">
+            <label for="dose-range">
+              تركيز التدخل (الجرعة الافتراضية): <output id="dose-output" for="dose-range">75%</output>
+            </label>
+            <input type="range" id="dose-range" min="0" max="100" step="5" value="75">
+          </div>
+
+          <div class="form-group">
+            <label for="hours-range">
+              مدة التحضير المسبق قبل CAR-T: <output id="hours-output" for="hours-range">24 ساعة</output>
+            </label>
+            <input type="range" id="hours-range" min="0" max="48" step="4" value="24">
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="apply-treatment-btn" class="btn btn-primary">
+            تطبيق التدخل وتحفيز GPNMB
+          </button>
+          <button type="button" id="toggle-cart-btn" class="btn btn-secondary" aria-pressed="true">
+            CAR-T: نشط (6 خلايا)
+          </button>
+        </div>
+
+        <div class="screening-box">
+          <div class="screening-header">
+            <h3>مسح افتراضي سريع (Virtual Screening)</h3>
+            <button type="button" id="run-screen-btn" class="btn btn-secondary">
+              تشغيل فحص المركبات
+            </button>
+          </div>
+          <div id="screening-status" class="screening-status" role="status" aria-live="polite">
+            جاهز لاختبار الاستجابة الافتراضية عبر الفئات الأربع ومقارنة درجة تنشيط <code>GPNMB</code>.
+          </div>
+          <div id="screening-results" class="screening-results" hidden></div>
+        </div>
+
+        <div id="dose-warning" class="alert-box" role="alert" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="telemetry-heading">
+        <div class="panel-header-row">
+          <h2 id="telemetry-heading">قراءات النموذج التفاعلية (Simulated Output)</h2>
+          <span class="sim-tag">بيانات محاكاة</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">ظهور <code>GPNMB</code> السطحي</span>
+            <strong id="metric-gpnmb" class="metric-value">8%</strong>
+            <span id="metric-gpnmb-state" class="metric-badge state-danger">منخفض (تخفّي)</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">نجاح ارتباط <code>CAR-T</code></span>
+            <strong id="metric-binding" class="metric-value">4%</strong>
+            <span id="metric-binding-state" class="metric-badge state-danger">فشل التعرف</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">سلامة الخلية السرطانية</span>
+            <strong id="metric-viability" class="metric-value">100%</strong>
+            <span id="metric-viability-state" class="metric-badge state-danger">مقاومة نشطة</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">نشاط الجينات المستهدفة</span>
+            <strong id="metric-pathway" class="metric-value">خامل</strong>
+            <span id="metric-pathway-state" class="metric-badge state-neutral">خط الأساس</span>
+          </div>
+        </div>
+
+        <div class="chart-block">
+          <h3 class="chart-title">كيف تتغير كثافة <code>GPNMB</code> وبقاء الخلية السرطانية مع الزمن؟</h3>
+          <svg id="trend-chart" viewBox="0 0 420 130" role="img" aria-label="رسم بياني لمسار ظهور GPNMB وبقاء الخلية السرطانية أثناء المحاكاة">
+            <line x1="34" y1="15" x2="34" y2="108" class="chart-axis"></line>
+            <line x1="34" y1="108" x2="405" y2="108" class="chart-axis"></line>
+            <text x="6" y="22" class="chart-label">100%</text>
+            <text x="12" y="64" class="chart-label">50%</text>
+            <text x="18" y="108" class="chart-label">0%</text>
+            <polyline id="line-gpnmb" class="chart-line-gpnmb" fill="none" points="34,100"></polyline>
+            <polyline id="line-viability" class="chart-line-viability" fill="none" points="34,18"></polyline>
+          </svg>
+          <div class="chart-legend">
+            <span><i class="swatch swatch-gpnmb" aria-hidden="true"></i> ظهور <code>GPNMB</code></span>
+            <span><i class="swatch swatch-tumor" aria-hidden="true"></i> بقاء الخلية السرطانية</span>
+          </div>
+        </div>
+
+        <div class="genes-block">
+          <h3>التغيرات الجينية المنسوبة للتدخل (Simulated Attribution)</h3>
+          <ul id="gene-list" class="gene-list"></ul>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <section id="mechanism-guide" class="info-section" aria-labelledby="guide-heading">
+    <h2 id="guide-heading">كيف يعمل مسار CellGemma خطوة بخطوة</h2>
+    <div class="steps-flow">
+      <article class="step-item">
+        <h3>1. عائق المقاومة</h3>
+        <p>بعض الخلايا السرطانية تخفي أو تقلل بروتين <code>GPNMB</code> على غشائها الخارجي، فتمر خلايا <code>CAR-T</code> دون أن ترصد هدفها.</p>
+      </article>
+      <article class="step-item">
+        <h3>2. التنبؤ بالتدخلات</h3>
+        <p>يتنبأ نموذج <code>CellGemma</code> المبني على <code>Gemma 4 E4B</code> باستجابة الخلية لأربعة أنواع من التدخلات ويحدد التغيرات الجينية المسببة لها.</p>
+      </article>
+      <article class="step-item">
+        <h3>3. التحضير المسبق (Priming)</h3>
+        <p>معالجة الخلية مسبقاً بالمركبات المرشحة يرفع نسخ <code>GPNMB</code> ونقله إلى السطح خلال نافذة التحضير.</p>
+      </article>
+      <article class="step-item">
+        <h3>4. تدمير مستهدف</h3>
+        <p>عند توفر كثافة كافية من <code>GPNMB</code>، تشكل خلايا <code>CAR-T</code> مشبكاً مناعياً وتُطلق إنزيمات محللة تُضعف الخلية المقاومة.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="context-facts" class="info-section" aria-labelledby="facts-heading">
+    <h2 id="facts-heading">المعطيات البحثية المنشورة (مصدرها النص المرجعي)</h2>
+    <dl class="facts-grid">
+      <div class="fact-item">
+        <dt>المعمارية والأساس</dt>
+        <dd><code>Gemma 4 E4B</code> (مفتوح الأوزان بترخيص <code>Apache 2.0</code>)</dd>
+      </div>
+      <div class="fact-item">
+        <dt>حجم بيانات التدريب</dt>
+        <dd>أكثر من 564 مليون حالة خلوية</dd>
+      </div>
+      <div class="fact-item">
+        <dt>نطاق المحاكاة الافتراضية</dt>
+        <dd>أكثر من مليون محاكاة بحثاً عن محفزات <code>GPNMB</code> بالتعاون مع باحثين من جامعة بنسلفانيا</dd>
+      </div>
+      <div class="fact-item">
+        <dt>متطلبات التشغيل</dt>
+        <dd>مصمم للعمل على بطاقة رسومية حديثة واحدة في محطة عمل، ومتاح عبر Hugging Face وGoogle Colab وGoogle AI Studio</dd>
+      </div>
+    </dl>
+  </section>
+
+  <footer class="footer">
+    <p>تطبيق محاكاة تعليمي مستقل لشرح آلية CellGemma وGPNMB وخلايا CAR-T. لا يمثل أداة سريرية.</p>
+  </footer>
+
+  <script type="module" src="sim.js"></script>
+</body>
+</html>
