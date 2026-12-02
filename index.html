@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>محاكاة CellGemma | استهداف GPNMB وخلايا CAR-T</title>
+  <meta name="author" content="saifistudio">
+  <title>محاكاة CellGemma | saifistudio</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,11 +19,12 @@
       </svg>
       <div>
         <h1>محاكاة CellGemma لاستجابة الخلية السرطانية</h1>
-        <p class="subtitle">نموذج افتراضي لآلية رفع بروتين <code>GPNMB</code> وتمكين خلايا <code>CAR-T</code> المناعية</p>
+        <p class="subtitle">تطوير وإنتاج <strong>saifistudio</strong> | نموذج افتراضي لرفع بروتين <code>GPNMB</code> وتمكين خلايا <code>CAR-T</code></p>
       </div>
     </div>
 
     <nav class="topbar-actions" aria-label="أدوات العرض والمحاكاة">
+      <a class="nav-link" href="#explainer-video">الفيديو التوضيحي (3:00)</a>
       <a class="nav-link" href="#mechanism-guide">المراحل العلمية</a>
       <a class="nav-link" href="#context-facts">السياق البحثي</a>
       <button type="button" id="theme-toggle" class="btn btn-secondary" aria-pressed="false">
@@ -34,6 +36,56 @@
   <div class="disclaimer-banner" role="note">
     <strong>تنبيه علمي:</strong> هذه المحاكاة تمثيل تعليمي تفاعلي لنتائج إثبات مفهوم مخبري (in-vitro) لنموذج CellGemma المفتوح (Apache 2.0)، وليست تجربة سريرية على مرضى ولا نصيحة طبية. الأرقام الظاهرة في اللوحة ناتجة عن معادلات المحاكاة التفاعلية ما لم يُذكر أنها من المعطيات البحثية المنشورة.
   </div>
+
+  <section id="explainer-video" class="video-theater" aria-labelledby="video-heading">
+    <div class="video-theater-head">
+      <div>
+        <h2 id="video-heading">فيديو توضيحي تفاعلي (3 دقائق)</h2>
+        <p id="video-chapter-title" class="video-chapter-title">1. لماذا تقاوم الخلية السرطانية العلاج المناعي؟</p>
+      </div>
+
+      <div class="dub-bar" role="radiogroup" aria-label="لغة الدبلجة الصوتية والنصية">
+        <button type="button" role="radio" aria-checked="true" class="dub-lang-btn is-selected" data-lang="ar">العربية</button>
+        <button type="button" role="radio" aria-checked="false" class="dub-lang-btn" data-lang="fr">Français</button>
+        <button type="button" role="radio" aria-checked="false" class="dub-lang-btn" data-lang="en">English</button>
+        <button type="button" role="radio" aria-checked="false" class="dub-lang-btn" data-lang="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</button>
+      </div>
+    </div>
+
+    <div class="video-stage-wrap">
+      <canvas id="explainer-canvas" width="840" height="380" aria-label="عرض فيديو تفاعلي من 6 فصول يشرح نموذج CellGemma"></canvas>
+    </div>
+
+    <div class="video-controls-bar">
+      <button type="button" id="video-play-btn" class="btn btn-primary" aria-pressed="false">تشغيل الفيديو (3:00)</button>
+      <button type="button" id="video-mute-btn" class="btn btn-secondary" aria-pressed="false">كتم الصوت</button>
+
+      <label class="speed-label" for="video-speed-select">
+        السرعة:
+        <select id="video-speed-select" class="select-compact">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+        </select>
+      </label>
+
+      <div class="seek-wrap">
+        <label class="sr-only" for="video-seek-range">مؤشر الزمن في الفيديو</label>
+        <input type="range" id="video-seek-range" min="0" max="180" step="1" value="0">
+        <span id="video-time-label" class="time-readout">00:00 / 03:00</span>
+      </div>
+
+      <button type="button" id="video-sync-lab-btn" class="btn btn-secondary">تطبيق هذا المشهد في المختبر المباشر</button>
+    </div>
+
+    <div id="video-chapters-nav" class="chapter-chips" aria-label="فصول الفيديو الستة"></div>
+
+    <div class="video-captions-panel">
+      <p id="video-subtitle-box" class="subtitle-box" dir="rtl"></p>
+      <p id="video-voice-status" class="voice-status" aria-live="polite">الصوت الافتراضي: العربية. اضغط تشغيل لبدء الشرح التفاعلي من 3 دقائق.</p>
+      <p id="video-hotspot-note" class="hotspot-note">نصيحة تفاعلية: انقر على الخلية السرطانية أو خلايا CAR-T أو نموذج CellGemma داخل إطار الفيديو للحصول على شرح مباشر.</p>
+    </div>
+  </section>
 
   <main id="main-workbench" class="workbench">
     <section class="stage-column" aria-labelledby="stage-heading">
@@ -266,9 +318,10 @@
   </section>
 
   <footer class="footer">
-    <p>تطبيق محاكاة تعليمي مستقل لشرح آلية CellGemma وGPNMB وخلايا CAR-T. لا يمثل أداة سريرية.</p>
+    <p>جميع الحقوق الفكرية للتطبيق التفاعلي والفيديو التوضيحي محفوظة لـ <strong>saifistudio</strong> © 2026. محتوى الفكرة البحثية مستند إلى نموذج CellGemma مفتوح الأوزان (Apache 2.0)، ولا يمثل أداة سريرية.</p>
   </footer>
 
   <script type="module" src="sim.js"></script>
+  <script type="module" src="explainer-player.js"></script>
 </body>
 </html>

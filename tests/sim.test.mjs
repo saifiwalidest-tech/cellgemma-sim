@@ -7,6 +7,13 @@ import {
   stepSimState,
   runVirtualScreen
 } from "../sim-model.js";
+import {
+  VIDEO_DURATION,
+  DUB_LANGUAGES,
+  CHAPTERS,
+  formatTimestamp,
+  getChapterAtTime
+} from "../explainer-data.js";
 
 // 1. All 4 CellGemma intervention categories exist with valid candidates
 assert.deepEqual(Object.keys(INTERVENTIONS).sort(), ["crispr", "cytokine", "molecule", "patient"]);
@@ -41,4 +48,23 @@ assert.ok(screen[0].gpnmb > screen[screen.length - 1].gpnmb);
 assert.equal(screen[0].hit, true);
 assert.equal(screen[screen.length - 1].hit, false);
 
-console.log("All 5 CellGemma simulation unit tests passed.");
+// 6. Explainer video covers exact 180s (3 min) in 6 contiguous chapters with all 4 dubbing languages
+assert.equal(VIDEO_DURATION, 180);
+assert.equal(CHAPTERS.length, 6);
+assert.deepEqual(Object.keys(DUB_LANGUAGES).sort(), ["ar", "en", "fr", "zgh"]);
+let cursor = 0;
+for (const ch of CHAPTERS) {
+  assert.equal(ch.startSec, cursor);
+  assert.ok(ch.endSec > ch.startSec);
+  for (const lang of ["ar", "fr", "en", "zgh"]) {
+    assert.ok(ch.title[lang] && ch.title[lang].length > 5, `missing title for ${ch.id}:${lang}`);
+    assert.ok(ch.text[lang] && ch.text[lang].length > 20, `missing narration for ${ch.id}:${lang}`);
+  }
+  cursor = ch.endSec;
+}
+assert.equal(cursor, VIDEO_DURATION);
+assert.equal(formatTimestamp(0), "00:00");
+assert.equal(formatTimestamp(180), "03:00");
+assert.equal(getChapterAtTime(95).id, "screening");
+
+console.log("All 6 CellGemma simulation & explainer unit tests passed.");

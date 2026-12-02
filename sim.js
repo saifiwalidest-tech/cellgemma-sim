@@ -681,6 +681,35 @@ function bindEvents() {
 
   els.canvas.addEventListener("click", handleCanvasInspect);
 
+  window.addEventListener("cellgemma:apply-preset", (ev) => {
+    const preset = ev.detail;
+    if (!preset) return;
+    state.category = preset.category;
+    for (const t of els.tabBtns) {
+      const selected = t.dataset.category === state.category;
+      t.classList.toggle("is-selected", selected);
+      t.setAttribute("aria-selected", String(selected));
+    }
+    populateAgentSelect();
+    state.agentId = preset.agentId;
+    els.agentSelect.value = state.agentId;
+    const item = findIntervention(state.category, state.agentId);
+    els.agentDesc.textContent = item.description;
+    state.dose = preset.dose;
+    state.hours = preset.hours;
+    els.doseRange.value = String(state.dose);
+    els.doseOutput.textContent = `${state.dose}%`;
+    els.hoursRange.value = String(state.hours);
+    els.hoursOutput.textContent = `${state.hours} ساعة`;
+    state.treatmentApplied = preset.treatmentApplied;
+    state.cartActive = preset.cartActive;
+    state.running = true;
+    els.playPauseBtn.setAttribute("aria-pressed", "true");
+    els.playPauseBtn.textContent = "إيقاف مؤقت";
+    els.emptyOverlay.hidden = true;
+    setPhase(preset.phase);
+  });
+
   document.addEventListener("keydown", (ev) => {
     if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
     if (ev.code === "Space") {
